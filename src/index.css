@@ -1,0 +1,26 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-primary: #059669;
+  --color-primary-light: #ecfdf5;
+  --color-primary-hover: #047857;
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-ink: #1e293b;
+  --color-secondary: #64748b;
+  --color-muted: #94a3b8;
+  --color-line: #e2e8f0;
+  --color-subtle: #f1f5f9;
+}
+
+@layer base {
+  body { @apply bg-bg text-ink text-sm antialiased; font-feature-settings: 'cv11', 'ss01'; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-primary; }
+  button:not(:disabled), select, summary, [role='menuitem'] { cursor: pointer; }
+  h1, h2, h3 { text-wrap: balance; }
+}
+
+@utility label-caps { @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-secondary; }
+@utility index-id { @apply font-mono text-[11px] tracking-wide text-secondary tabular-nums; }

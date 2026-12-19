@@ -1,0 +1,246 @@
+import { useState, type ReactNode } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { MailCheck } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Field, Input } from '@/components/ui/input';
+import { Marker } from '@/components/ui/misc';
+import { Logo } from '@/components/navigation/Logo';
+import { authService } from '@/services';
+import { DEMO_EMAIL, DEMO_PASSWORD } from '@/mocks/users';
+import { errorMessage } from '@/lib/utils';
+import { useToast } from '@/components/ui/toast';
+import { useAuth } from './AuthContext';
+
+const email = z.email('Enter a valid email address');
+const password = z.string().min(8, 'Use at least 8 characters');
+
+function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+  return (
+    <div className="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
+      <aside className="hidden flex-col justify-between border-r border-line bg-surface p-12 lg:flex">
+        <Logo />
+        <div>
+          <p className="label-caps mb-5 flex items-center gap-2.5">
+            <Marker />
+            Your job search, filed properly
+          </p>
+          <p className="max-w-md text-5xl font-semibold leading-[1.05] tracking-[-0.04em]">
+            One place to organize every job application.
+          </p>
+        </div>
+        <ol className="border-t border-line">
+          {[
+            'Design a template once',
+            'File each application from it',
+            'Change one without touching the rest',
+          ].map((t, i) => (
+            <li key={t} className="flex gap-6 border-b border-line py-3">
+              <span className="index-id pt-0.5">0{i + 1}</span>
+              {t}
+            </li>
+          ))}
+        </ol>
+      </aside>
+      <main className="flex items-center justify-center px-5 py-10">
+        <div className="w-full max-w-sm">
+          <div className="mb-10 lg:hidden">
+            <Logo />
+          </div>
+          <h1 className="text-3xl font-semibold tracking-[-0.03em]">{title}</h1>
+          <p className="mt-2 mb-8 text-secondary">{subtitle}</p>
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+const FormError = ({ message }: { message?: string }) =>
+  message ? (
+    <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-700">
+      {message}
+    </p>
+  ) : null;
+
+function useRedirect() {
+  const { user } = useAuth();
+  const from = (useLocation().state as { from?: string } | null)?.from ?? '/';
+  return user ? <Navigate to={from} replace /> : null;
+}
+
+const loginSchema = z.object({ email, password: z.string().min(1, 'Enter your password') });
+
+export function LoginPage() {
+  const { login } = useAuth();
+  const toast = useToast();
+  const redirect = useRedirect();
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<z.infer<typeof loginSchema>>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+  });
+  if (redirect) return redirect;
+  const submit = handleSubmit(async (v) => {
+    try {
+      await login(v.email, v.password);
+      toast('Signed in');
+    } catch (e) {
+      setError('root', { message: errorMessage(e) });
+    }
+  });
+  return (
+    <AuthShell title="Sign in" subtitle="Pick up where you left off.">
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <FormError message={errors.root?.message} />
+        <Field label="Email" error={errors.email?.message}>
+          {(a) => <Input {...a} type="email" autoComplete="email" {...register('email')} />}
+        </Field>
+        <Field label="Password" error={errors.password?.message}>
+          {(a) => <Input {...a} type="password" autoComplete="current-password" {...register('password')} />}
+        </Field>
+        <div className="flex justify-end">
+          <Link to="/forgot-password" className="text-[13px] text-primary-hover hover:underline">
+            Forgot password?
+          </Link>
+        </div>
+        <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+          Sign in
+        </Button>
+        <Button
+          variant="outline"
+          size="lg"
+          className="w-full"
+          onClick={() => {
+            setValue('email', DEMO_EMAIL);
+            setValue('password', DEMO_PASSWORD);
+            void submit();
+          }}
+        >
+          Explore with the demo account
+        </Button>
+      </form>
+      <p className="mt-6 text-secondary">
+        New here?{' '}
+        <Link to="/register" className="font-medium text-primary-hover hover:underline">
+          Create an account
+        </Link>
+      </p>
+    </AuthShell>
+  );
+}
+
+const registerSchema = z
+  .object({ name: z.string().trim().min(2, 'Enter your name'), email, password, confirm: z.string() })
+  .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Passwords don’t match' });
+
+export function RegisterPage() {
+  const auth = useAuth();
+  const toast = useToast();
+  const redirect = useRedirect();
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<z.infer<typeof registerSchema>>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: { name: '', email: '', password: '', confirm: '' },
+  });
+  if (redirect) return redirect;
+  const submit = handleSubmit(async (v) => {
+    try {
+      await auth.register(v);
+      toast('Account created');
+    } catch (e) {
+      setError('root', { message: errorMessage(e) });
+    }
+  });
+  return (
+    <AuthShell
+      title="Create account"
+      subtitle="Demo only: it stays in this browser, so don’t use a real password."
+    >
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <FormError message={errors.root?.message} />
+        <Field label="Name" error={errors.name?.message}>
+          {(a) => <Input {...a} autoComplete="name" {...register('name')} />}
+        </Field>
+        <Field label="Email" error={errors.email?.message}>
+          {(a) => <Input {...a} type="email" autoComplete="email" {...register('email')} />}
+        </Field>
+        <Field label="Password" error={errors.password?.message}>
+          {(a) => <Input {...a} type="password" autoComplete="new-password" {...register('password')} />}
+        </Field>
+        <Field label="Confirm password" error={errors.confirm?.message}>
+          {(a) => <Input {...a} type="password" autoComplete="new-password" {...register('confirm')} />}
+        </Field>
+        <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+          Create account
+        </Button>
+      </form>
+      <p className="mt-6 text-secondary">
+        Have an account?{' '}
+        <Link to="/login" className="font-medium text-primary-hover hover:underline">
+          Sign in
+        </Link>
+      </p>
+    </AuthShell>
+  );
+}
+
+const forgotSchema = z.object({ email });
+
+export function ForgotPasswordPage() {
+  const [sent, setSent] = useState('');
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<z.infer<typeof forgotSchema>>({
+    resolver: zodResolver(forgotSchema),
+    defaultValues: { email: '' },
+  });
+  return (
+    <AuthShell title="Reset password" subtitle="We’ll send a reset link to your email.">
+      {sent ? (
+        <div role="status" className="border-t border-line pt-5">
+          <MailCheck className="mb-3 size-6 text-primary" />
+          <p>
+            If an account exists for <strong className="break-all">{sent}</strong>, a reset link is on its
+            way.
+          </p>
+          <p className="mt-2 text-xs text-secondary">Demo mode: no email is actually sent.</p>
+        </div>
+      ) : (
+        <form
+          noValidate
+          className="space-y-4"
+          onSubmit={handleSubmit(async (v) => {
+            await authService.requestPasswordReset(v.email);
+            setSent(v.email);
+          })}
+        >
+          <Field label="Email" error={errors.email?.message}>
+            {(a) => <Input {...a} type="email" autoComplete="email" {...register('email')} />}
+          </Field>
+          <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+            Send reset link
+          </Button>
+        </form>
+      )}
+      <p className="mt-6">
+        <Link to="/login" className="font-medium text-primary-hover hover:underline">
+          Back to sign in
+        </Link>
+      </p>
+    </AuthShell>
+  );
+}

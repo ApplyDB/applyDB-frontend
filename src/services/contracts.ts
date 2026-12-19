@@ -1,0 +1,33 @@
+import type * as T from '@/types';
+
+/** UI code depends only on these. An HTTP implementation can replace the mocks one for one. */
+export interface AuthService {
+  getCurrentUser(): Promise<T.User | null>;
+  login(email: string, password: string): Promise<T.User>;
+  register(data: T.RegisterDto): Promise<T.User>;
+  requestPasswordReset(email: string): Promise<void>;
+  logout(): Promise<void>;
+}
+export interface ApplicationService {
+  getAll(): Promise<T.Application[]>;
+  getById(id: string): Promise<T.Application>;
+  create(data: T.CreateApplicationDto): Promise<T.Application>;
+  update(id: string, data: T.UpdateApplicationDto): Promise<T.Application>;
+  delete(id: string): Promise<void>;
+}
+export interface TemplateService {
+  getAll(): Promise<T.Template[]>;
+  getById(id: string): Promise<T.Template>;
+  create(data: T.TemplateDto): Promise<T.Template>;
+  update(id: string, data: T.TemplateDto): Promise<T.Template>;
+  duplicate(id: string): Promise<T.Template>;
+  delete(id: string): Promise<void>;
+}
+export interface UserService {
+  updateProfile(data: T.UpdateProfileDto): Promise<T.User>;
+  changePassword(current: string, next: string): Promise<void>;
+  getDashboardStats(): Promise<T.DashboardStats>;
+  getActivity(): Promise<T.Activity[]>;
+  getNotifications(): Promise<T.Notification[]>;
+  markNotificationsRead(): Promise<void>;
+}
