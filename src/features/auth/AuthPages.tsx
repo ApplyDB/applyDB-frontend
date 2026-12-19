@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -11,11 +11,19 @@ import { Logo } from '@/components/navigation/Logo';
 import { authService } from '@/services';
 import { DEMO_EMAIL, DEMO_PASSWORD } from '@/mocks/users';
 import { errorMessage } from '@/lib/utils';
+import { USE_API, googleSignInUrl } from '@/lib/config';
 import { useToast } from '@/components/ui/toast';
 import { useAuth } from './AuthContext';
 
 const email = z.email('Enter a valid email address');
 const password = z.string().min(8, 'Use at least 8 characters');
+
+const OAUTH_ERRORS: Record<string, string> = {
+  email_not_verified: 'Google could not confirm your email address.',
+  account_exists: 'An account with that email already exists. Sign in with your password.',
+  account_disabled: 'This account is disabled.',
+  oauth_failed: 'Google sign-in failed. Please try again.',
+};
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
@@ -65,6 +73,19 @@ const FormError = ({ message }: { message?: string }) =>
     </p>
   ) : null;
 
+// Only shown when the real backend is configured
+function GoogleButton() {
+  if (!USE_API) return null;
+  return (
+    <div className="mb-6 space-y-4">
+      <Button variant="outline" size="lg" className="w-full" asChild>
+        <a href={googleSignInUrl}>Continue with Google</a>
+      </Button>
+      <p className="label-caps text-center">or</p>
+    </div>
+  );
+}
+
 function useRedirect() {
   const { user } = useAuth();
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/';
@@ -77,6 +98,8 @@ export function LoginPage() {
   const { login } = useAuth();
   const toast = useToast();
   const redirect = useRedirect();
+  const [params] = useSearchParams();
+  const oauthError = OAUTH_ERRORS[params.get('error') ?? ''];
   const {
     register,
     handleSubmit,
@@ -98,34 +121,39 @@ export function LoginPage() {
   });
   return (
     <AuthShell title="Sign in" subtitle="Pick up where you left off.">
+      <GoogleButton />
       <form onSubmit={submit} noValidate className="space-y-4">
-        <FormError message={errors.root?.message} />
+        <FormError message={errors.root?.message ?? oauthError} />
         <Field label="Email" error={errors.email?.message}>
           {(a) => <Input {...a} type="email" autoComplete="email" {...register('email')} />}
         </Field>
         <Field label="Password" error={errors.password?.message}>
           {(a) => <Input {...a} type="password" autoComplete="current-password" {...register('password')} />}
         </Field>
-        <div className="flex justify-end">
-          <Link to="/forgot-password" className="text-[13px] text-primary-hover hover:underline">
-            Forgot password?
-          </Link>
-        </div>
+        {!USE_API && (
+          <div className="flex justify-end">
+            <Link to="/forgot-password" className="text-[13px] text-primary-hover hover:underline">
+              Forgot password?
+            </Link>
+          </div>
+        )}
         <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
           Sign in
         </Button>
-        <Button
-          variant="outline"
-          size="lg"
-          className="w-full"
-          onClick={() => {
-            setValue('email', DEMO_EMAIL);
-            setValue('password', DEMO_PASSWORD);
-            void submit();
-          }}
-        >
-          Explore with the demo account
-        </Button>
+        {!USE_API && (
+          <Button
+            variant="outline"
+            size="lg"
+            className="w-full"
+            onClick={() => {
+              setValue('email', DEMO_EMAIL);
+              setValue('password', DEMO_PASSWORD);
+              void submit();
+            }}
+          >
+            Explore with the demo account
+          </Button>
+        )}
       </form>
       <p className="mt-6 text-secondary">
         New here?{' '}
@@ -166,8 +194,13 @@ export function RegisterPage() {
   return (
     <AuthShell
       title="Create account"
-      subtitle="Demo only: it stays in this browser, so don’t use a real password."
+      subtitle={
+        USE_API
+          ? 'Start organizing your applications.'
+          : 'Demo only: it stays in this browser, so don’t use a real password.'
+      }
     >
+      <GoogleButton />
       <form onSubmit={submit} noValidate className="space-y-4">
         <FormError message={errors.root?.message} />
         <Field label="Name" error={errors.name?.message}>

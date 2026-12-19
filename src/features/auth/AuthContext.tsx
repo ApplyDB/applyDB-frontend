@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { authService } from '@/services';
+import { SESSION_EXPIRED } from '@/lib/authEvents';
 import type { RegisterDto, User } from '@/types';
 
 interface Auth {
@@ -20,11 +21,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
 
   useEffect(() => {
-    void authService.getCurrentUser().then((u) => {
-      setUser(u);
-      setReady(true);
-    });
+    authService
+      .getCurrentUser()
+      .then(setUser)
+      .catch(() => setUser(null))
+      .finally(() => setReady(true));
   }, []);
+
+  // the API client could not refresh the session, so sign the user out
+  useEffect(() => {
+    const onExpired = () => {
+      setUser(null);
+      client.clear();
+    };
+    window.addEventListener(SESSION_EXPIRED, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED, onExpired);
+  }, [client]);
 
   const value: Auth = {
     user,
