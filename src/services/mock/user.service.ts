@@ -38,16 +38,4 @@ export const userService: UserService = {
         byStatus,
       };
     }),
-  getActivity: () =>
-    request((db, me) => db.activity.filter((a) => a.ownerId === me).sort((a, b) => b.at.localeCompare(a.at))),
-  getNotifications: () => request((db, me) => db.notifications.filter((n) => n.ownerId === me)),
-  markNotificationsRead: () =>
-    request(
-      (db, me) => {
-        db.notifications.forEach((n) => {
-          if (n.ownerId === me) n.read = true;
-        });
-      },
-      { write: true },
-    ),
 };

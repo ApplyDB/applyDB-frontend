@@ -27,7 +27,4 @@ export interface UserService {
   updateProfile(data: T.UpdateProfileDto): Promise<T.User>;
   changePassword(current: string, next: string): Promise<void>;
   getDashboardStats(): Promise<T.DashboardStats>;
-  getActivity(): Promise<T.Activity[]>;
-  getNotifications(): Promise<T.Notification[]>;
-  markNotificationsRead(): Promise<void>;
 }

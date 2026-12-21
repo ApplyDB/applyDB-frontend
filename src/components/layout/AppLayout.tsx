@@ -2,7 +2,6 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router-dom';
 import * as D from '@radix-ui/react-dialog';
 import {
-  Bell,
   ChevronRight,
   LayoutTemplate,
   LogOut,
@@ -18,9 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Menu, MenuItem } from '@/components/ui/menu';
 import { Avatar } from '@/components/ui/misc';
 import { useAuth } from '@/features/auth/AuthContext';
-import { useApplications, useNotifications, useSave, useTemplates } from '@/hooks/queries';
-import { userService } from '@/services';
-import { cn, timeAgo } from '@/lib/utils';
+import { useApplications, useTemplates } from '@/hooks/queries';
 
 function Breadcrumbs() {
   const parts = useLocation().pathname.split('/').filter(Boolean);
@@ -56,48 +53,6 @@ function Breadcrumbs() {
         </Fragment>
       ))}
     </nav>
-  );
-}
-
-function Notifications() {
-  const { data = [] } = useNotifications();
-  const navigate = useNavigate();
-  const markRead = useSave(() => userService.markNotificationsRead());
-  const unread = data.filter((n) => !n.read).length;
-  return (
-    <Menu
-      className="w-[min(20rem,calc(100vw-2rem))]"
-      trigger={
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Notifications, ${unread} unread`}
-          className="relative"
-        >
-          <Bell />
-          {unread > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-primary" />}
-        </Button>
-      }
-    >
-      <p className="label-caps border-b border-line px-2.5 py-2">Notifications</p>
-      {data.map((n) => (
-        <MenuItem key={n.id} onSelect={() => navigate(n.link)}>
-          <span className={cn('size-1.5 rounded-full', n.read ? 'bg-transparent' : 'bg-primary')} />
-          <span className="min-w-0">
-            <span className="block font-medium">{n.title}</span>
-            <span className="block text-xs text-secondary">
-              {n.body} · {timeAgo(n.at)}
-            </span>
-          </span>
-        </MenuItem>
-      ))}
-      {!data.length && <p className="px-2.5 py-4 text-secondary">Nothing new.</p>}
-      {unread > 0 && (
-        <MenuItem onSelect={() => markRead.mutate(undefined)}>
-          <span className="mx-auto text-primary-hover">Mark all as read</span>
-        </MenuItem>
-      )}
-    </Menu>
   );
 }
 
@@ -178,7 +133,6 @@ export function AppLayout() {
             <span className="hidden md:inline">Search…</span>
             <kbd className="index-id ml-auto hidden md:inline">Ctrl K</kbd>
           </button>
-          <Notifications />
           <Menu
             trigger={
               <button aria-label="Account" className="ml-1 rounded-full">

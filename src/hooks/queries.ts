@@ -13,10 +13,6 @@ export const useTemplate = (id: string, enabled = true) =>
   useQuery({ queryKey: ['templates', id], queryFn: () => templateService.getById(id), enabled });
 export const useStats = () =>
   useQuery({ queryKey: ['stats'], queryFn: () => userService.getDashboardStats() });
-export const useActivity = () =>
-  useQuery({ queryKey: ['activity'], queryFn: () => userService.getActivity() });
-export const useNotifications = () =>
-  useQuery({ queryKey: ['notifications'], queryFn: () => userService.getNotifications() });
 
 /** Mutation with success/error toasts; refreshes all cached data afterwards. */
 export function useSave<V, R>(fn: (vars: V) => Promise<R>, success?: string) {

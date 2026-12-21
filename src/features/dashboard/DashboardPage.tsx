@@ -10,10 +10,10 @@ import {
   StatusBadge,
   STATUS_DOT,
 } from '@/components/ui/misc';
-import { useActivity, useApplications, useStats, useTemplates } from '@/hooks/queries';
+import { useApplications, useStats, useTemplates } from '@/hooks/queries';
 import { useAuth } from '@/features/auth/AuthContext';
 import { APPLICATION_STATUSES, type DashboardStats } from '@/types';
-import { appCode, cn, formatDate, timeAgo } from '@/lib/utils';
+import { appCode, cn, formatDate } from '@/lib/utils';
 
 const panel = 'border border-line bg-surface p-5 sm:p-6';
 const more = (to: string, label: string) => (
@@ -93,8 +93,7 @@ export function DashboardPage() {
   const stats = useStats();
   const apps = useApplications();
   const templates = useTemplates();
-  const activity = useActivity();
-  const queries = [stats, apps, templates, activity];
+  const queries = [stats, apps, templates];
   const failed = queries.find((q) => q.isError);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -119,7 +118,7 @@ export function DashboardPage() {
       />
       {failed ? (
         <ErrorState error={failed.error} onRetry={() => queries.forEach((q) => void q.refetch())} />
-      ) : !stats.data || !apps.data || !templates.data || !activity.data ? (
+      ) : !stats.data || !apps.data || !templates.data ? (
         <Skeleton rows={6} />
       ) : (
         <div className="grid grid-cols-12 gap-4">
@@ -160,71 +159,55 @@ export function DashboardPage() {
               </div>
             )}
           </section>
-          <section className={cn(panel, 'col-span-full lg:col-span-4')}>
-            <SectionHeading action={more('/templates', 'All')}>Your templates</SectionHeading>
-            <ul>
-              {templates.data.slice(0, 4).map((t) => (
-                <li key={t.id} className="flex items-center gap-3 border-b border-line py-3.5 last:border-0">
-                  <Link to={`/templates/${t.id}`} className="min-w-0 flex-1 hover:text-primary-hover">
-                    <span className="block truncate font-medium">{t.name}</span>
-                    <span className="text-xs text-secondary">{t.fields.length} fields</span>
+          <div className="col-span-full space-y-4 lg:col-span-4">
+            <section className={panel}>
+              <SectionHeading action={more('/templates', 'All')}>Your templates</SectionHeading>
+              <ul>
+                {templates.data.slice(0, 4).map((t) => (
+                  <li key={t.id} className="flex items-center gap-3 border-b border-line py-3.5 last:border-0">
+                    <Link to={`/templates/${t.id}`} className="min-w-0 flex-1 hover:text-primary-hover">
+                      <span className="block truncate font-medium">{t.name}</span>
+                      <span className="text-xs text-secondary">{t.fields.length} fields</span>
+                    </Link>
+                    <Button variant="ghost" size="icon" asChild>
+                      <Link
+                        to={`/applications/new?template=${t.id}`}
+                        aria-label={`New application from ${t.name}`}
+                      >
+                        <Plus />
+                      </Link>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              {!templates.data.length && (
+                <p className="pt-4 text-secondary">
+                  No templates yet.{' '}
+                  <Link to="/templates/new" className="text-primary-hover underline">
+                    Create one
                   </Link>
-                  <Button variant="ghost" size="icon" asChild>
-                    <Link
-                      to={`/applications/new?template=${t.id}`}
-                      aria-label={`New application from ${t.name}`}
-                    >
-                      <Plus />
-                    </Link>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-            {!templates.data.length && (
-              <p className="pt-4 text-secondary">
-                No templates yet.{' '}
-                <Link to="/templates/new" className="text-primary-hover underline">
-                  Create one
+                </p>
+              )}
+            </section>
+            <section className={panel}>
+              <SectionHeading>Quick actions</SectionHeading>
+              {[
+                { to: '/applications/new', label: 'File an application', icon: FilePlus2 },
+                { to: '/templates/new', label: 'Design a template', icon: LayoutTemplate },
+                { to: '/applications?status=Interview', label: 'Review interviews', icon: ListFilter },
+              ].map((q) => (
+                <Link
+                  key={q.to}
+                  to={q.to}
+                  className="group flex items-center gap-3 border-b border-line py-3.5 last:border-0"
+                >
+                  <q.icon className="size-4 text-secondary group-hover:text-primary" />
+                  <span className="flex-1 group-hover:text-primary-hover">{q.label}</span>
+                  <ArrowRight className="size-4 text-muted" />
                 </Link>
-              </p>
-            )}
-          </section>
-          <section className={cn(panel, 'col-span-full lg:col-span-4')}>
-            <SectionHeading>Quick actions</SectionHeading>
-            {[
-              { to: '/applications/new', label: 'File an application', icon: FilePlus2 },
-              { to: '/templates/new', label: 'Design a template', icon: LayoutTemplate },
-              { to: '/applications?status=Interview', label: 'Review interviews', icon: ListFilter },
-            ].map((q) => (
-              <Link
-                key={q.to}
-                to={q.to}
-                className="group flex items-center gap-3 border-b border-line py-3.5 last:border-0"
-              >
-                <q.icon className="size-4 text-secondary group-hover:text-primary" />
-                <span className="flex-1 group-hover:text-primary-hover">{q.label}</span>
-                <ArrowRight className="size-4 text-muted" />
-              </Link>
-            ))}
-          </section>
-          <section className={cn(panel, 'col-span-full lg:col-span-8')}>
-            <SectionHeading>Recent activity</SectionHeading>
-            <ul>
-              {activity.data.slice(0, 5).map((a) => (
-                <li key={a.id} className="flex gap-4 border-b border-line py-3 last:border-0">
-                  <span className="index-id w-16 shrink-0 pt-0.5">{timeAgo(a.at)}</span>
-                  {a.link ? (
-                    <Link to={a.link} className="hover:text-primary-hover">
-                      {a.message}
-                    </Link>
-                  ) : (
-                    <span>{a.message}</span>
-                  )}
-                </li>
               ))}
-            </ul>
-            {!activity.data.length && <p className="pt-4 text-secondary">Your changes will appear here.</p>}
-          </section>
+            </section>
+          </div>
         </div>
       )}
     </>
