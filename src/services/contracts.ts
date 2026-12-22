@@ -28,3 +28,9 @@ export interface UserService {
   changePassword(current: string, next: string): Promise<void>;
   getDashboardStats(): Promise<T.DashboardStats>;
 }
+export interface FileService {
+  /** The largest file the service accepts, in bytes. */
+  readonly maxBytes: number;
+  /** Stores the file and returns the object an application keeps as a FILE value. */
+  upload(file: File): Promise<T.ApplicationFile>;
+}

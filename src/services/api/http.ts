@@ -53,19 +53,21 @@ export function refreshAccessToken(): Promise<string | null> {
 
 interface Options {
   method?: string;
-  body?: unknown;
+  body?: unknown; // a plain object is sent as JSON, a FormData as multipart
   auth?: boolean; // false for login, register, logout
 }
 
 function send(path: string, { method = 'GET', body, auth = true }: Options) {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const isForm = body instanceof FormData;
+  // For FormData the browser sets the Content-Type itself, including the multipart boundary.
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`;
   return fetch(`${BASE}${path}`, {
     method,
     headers,
     credentials: 'include',
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
 }
 
