@@ -3,6 +3,8 @@ export interface User {
   name: string;
   email: string;
   avatarUrl?: string;
+  /** False for Google-only accounts. The mock leaves it out. */
+  hasPassword?: boolean;
 }
 
 /** Frontend view of a session. Real tokens will be issued and rotated by the backend. */
@@ -118,7 +120,11 @@ export type UpdateApplicationDto = Partial<
 > & { fields?: TemplateField[] };
 
 export type TemplateDto = Pick<Template, 'name' | 'description' | 'fields'>;
-export type UpdateProfileDto = Pick<User, 'name' | 'email'> & { avatarUrl?: string };
+export type UpdateProfileDto = Pick<User, 'name' | 'email'> & {
+  avatarUrl?: string;
+  /** Needed only when the email changes. */
+  currentPassword?: string;
+};
 export interface RegisterDto {
   name: string;
   email: string;

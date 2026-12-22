@@ -14,6 +14,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { useSave } from '@/hooks/queries';
 import { userService } from '@/services';
 import { demoErrors, resetDb } from '@/services/mock/storage';
+import { USE_API } from '@/lib/config';
 import { formatBytes, readAsDataUrl } from '@/lib/utils';
 import type { UpdateProfileDto } from '@/types';
 
@@ -39,9 +40,10 @@ const Section = ({
 );
 
 const profileSchema = z.object({
-  name: z.string().trim().min(2, 'Enter your name'),
+  name: z.string().trim().min(2, 'Enter your name').max(100, 'Use at most 100 characters'),
   email: z.email('Enter a valid email address'),
   avatarUrl: z.string().optional(),
+  currentPassword: z.string().optional(),
 });
 const passwordSchema = z
   .object({
@@ -60,7 +62,12 @@ export function SettingsPage() {
   const [errorsOn, setErrorsOn] = useState(demoErrors.get);
   const profile = useForm<UpdateProfileDto>({
     resolver: zodResolver(profileSchema),
-    defaultValues: { name: user!.name, email: user!.email, avatarUrl: user!.avatarUrl ?? '' },
+    defaultValues: {
+      name: user!.name,
+      email: user!.email,
+      avatarUrl: user!.avatarUrl ?? '',
+      currentPassword: '',
+    },
   });
   const password = useForm<z.infer<typeof passwordSchema>>({
     resolver: zodResolver(passwordSchema),
@@ -72,6 +79,9 @@ export function SettingsPage() {
     'Password changed',
   );
   const avatarUrl = profile.watch('avatarUrl');
+  const hasPassword = user!.hasPassword !== false;
+  const emailChanged = profile.watch('email').trim().toLowerCase() !== user!.email.toLowerCase();
+  const askPassword = USE_API && hasPassword && emailChanged;
 
   return (
     <>
@@ -80,82 +90,115 @@ export function SettingsPage() {
         <form
           noValidate
           className="space-y-4"
-          onSubmit={profile.handleSubmit((dto) =>
+          onSubmit={profile.handleSubmit((dto) => {
+            if (askPassword && !dto.currentPassword) {
+              profile.setError('currentPassword', { message: 'Enter your current password' });
+              return;
+            }
             saveProfile.mutate(dto, {
               onSuccess: (u) => {
                 setUser(u);
-                profile.reset({ ...dto, avatarUrl: u.avatarUrl ?? '' });
+                profile.reset({
+                  name: u.name,
+                  email: u.email,
+                  avatarUrl: u.avatarUrl ?? '',
+                  currentPassword: '',
+                });
               },
-            }),
-          )}
+            });
+          })}
         >
           <div className="flex items-center gap-4">
             <Avatar user={{ ...user!, avatarUrl }} className="size-16 text-base" />
-            <div className="flex flex-wrap gap-2">
-              <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-line bg-surface px-3.5 font-medium focus-within:outline-2 focus-within:outline-primary hover:bg-subtle">
-                Upload picture
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="sr-only"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (!file) return;
-                    if (file.size > 512 * 1024)
-                      return toast(
-                        `Pictures must be under 512 KB (this one is ${formatBytes(file.size)})`,
-                        'error',
-                      );
-                    profile.setValue('avatarUrl', await readAsDataUrl(file), { shouldDirty: true });
-                  }}
-                />
-              </label>
-              {avatarUrl && (
-                <Button
-                  variant="ghost"
-                  onClick={() => profile.setValue('avatarUrl', '', { shouldDirty: true })}
-                >
-                  Remove
-                </Button>
-              )}
-            </div>
+            {!USE_API && (
+              <div className="flex flex-wrap gap-2">
+                <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-line bg-surface px-3.5 font-medium focus-within:outline-2 focus-within:outline-primary hover:bg-subtle">
+                  Upload picture
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="sr-only"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      if (file.size > 512 * 1024)
+                        return toast(
+                          `Pictures must be under 512 KB (this one is ${formatBytes(file.size)})`,
+                          'error',
+                        );
+                      profile.setValue('avatarUrl', await readAsDataUrl(file), { shouldDirty: true });
+                    }}
+                  />
+                </label>
+                {avatarUrl && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => profile.setValue('avatarUrl', '', { shouldDirty: true })}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
           <Field label="Name" error={profile.formState.errors.name?.message}>
             {(a) => <Input {...a} {...profile.register('name')} />}
           </Field>
           <Field label="Email" error={profile.formState.errors.email?.message}>
-            {(a) => <Input {...a} type="email" {...profile.register('email')} />}
+            {(a) => <Input {...a} type="email" readOnly={!hasPassword} {...profile.register('email')} />}
           </Field>
+          {!hasPassword && (
+            <p className="text-secondary">You sign in with Google, so the email can’t be changed here.</p>
+          )}
+          {askPassword && (
+            <Field label="Current password" error={profile.formState.errors.currentPassword?.message}>
+              {(a) => (
+                <Input
+                  {...a}
+                  type="password"
+                  autoComplete="current-password"
+                  {...profile.register('currentPassword')}
+                />
+              )}
+            </Field>
+          )}
           <Button type="submit" loading={saveProfile.isPending} disabled={!profile.formState.isDirty}>
             Save profile
           </Button>
         </form>
       </Section>
-      <Section title="Password" description="Demo only. Don’t enter a real password.">
-        <form
-          noValidate
-          className="space-y-4"
-          onSubmit={password.handleSubmit((v) =>
-            savePassword.mutate(v, { onSuccess: () => password.reset() }),
-          )}
+      {hasPassword && (
+        <Section
+          title="Password"
+          description={
+            USE_API ? 'Changing it signs out your other devices.' : 'Demo only. Don’t enter a real password.'
+          }
         >
-          {(
-            [
-              ['current', 'Current password', 'current-password'],
-              ['next', 'New password', 'new-password'],
-              ['confirm', 'Confirm new password', 'new-password'],
-            ] as const
-          ).map(([name, label, ac]) => (
-            <Field key={name} label={label} error={password.formState.errors[name]?.message}>
-              {(a) => <Input {...a} type="password" autoComplete={ac} {...password.register(name)} />}
-            </Field>
-          ))}
-          <Button type="submit" loading={savePassword.isPending}>
-            Change password
-          </Button>
-        </form>
-      </Section>
+          <form
+            noValidate
+            className="space-y-4"
+            onSubmit={password.handleSubmit((v) =>
+              savePassword.mutate(v, { onSuccess: () => password.reset() }),
+            )}
+          >
+            {(
+              [
+                ['current', 'Current password', 'current-password'],
+                ['next', 'New password', 'new-password'],
+                ['confirm', 'Confirm new password', 'new-password'],
+              ] as const
+            ).map(([name, label, ac]) => (
+              <Field key={name} label={label} error={password.formState.errors[name]?.message}>
+                {(a) => <Input {...a} type="password" autoComplete={ac} {...password.register(name)} />}
+              </Field>
+            ))}
+            <Button type="submit" loading={savePassword.isPending}>
+              Change password
+            </Button>
+          </form>
+        </Section>
+      )}
       <Section title="Demo tools" description="Only for the mock data phase.">
         <div className="flex items-center justify-between gap-4 border-b border-line pb-4">
           <span>Simulate network errors</span>

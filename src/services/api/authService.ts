@@ -6,11 +6,12 @@ interface UserResponse {
   id: string;
   name: string;
   email: string;
+  hasPassword: boolean;
 }
 
-const fetchMe = async (): Promise<User> => {
-  const { id, name, email } = await api<UserResponse>('/api/v1/users/me');
-  return { id, name, email };
+export const fetchMe = async (): Promise<User> => {
+  const { id, name, email, hasPassword } = await api<UserResponse>('/api/v1/users/me');
+  return { id, name, email, hasPassword };
 };
 
 const login = async (email: string, password: string): Promise<User> => {
