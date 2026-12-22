@@ -7,11 +7,12 @@ interface UserResponse {
   name: string;
   email: string;
   hasPassword: boolean;
+  avatarUrl?: string;
 }
 
 export const fetchMe = async (): Promise<User> => {
-  const { id, name, email, hasPassword } = await api<UserResponse>('/api/v1/users/me');
-  return { id, name, email, hasPassword };
+  const { id, name, email, hasPassword, avatarUrl } = await api<UserResponse>('/api/v1/users/me');
+  return { id, name, email, hasPassword, avatarUrl };
 };
 
 const login = async (email: string, password: string): Promise<User> => {

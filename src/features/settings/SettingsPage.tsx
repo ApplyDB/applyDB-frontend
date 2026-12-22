@@ -18,6 +18,9 @@ import { USE_API } from '@/lib/config';
 import { formatBytes, readAsDataUrl } from '@/lib/utils';
 import type { UpdateProfileDto } from '@/types';
 
+// Keep the API limit equal to app.profile-picture.max-size. The mock stores pictures in the browser.
+const MAX_PICTURE_BYTES = USE_API ? 5 * 1024 * 1024 : 512 * 1024;
+
 const Section = ({
   title,
   description,
@@ -110,37 +113,35 @@ export function SettingsPage() {
         >
           <div className="flex items-center gap-4">
             <Avatar user={{ ...user!, avatarUrl }} className="size-16 text-base" />
-            {!USE_API && (
-              <div className="flex flex-wrap gap-2">
-                <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-line bg-surface px-3.5 font-medium focus-within:outline-2 focus-within:outline-primary hover:bg-subtle">
-                  Upload picture
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    className="sr-only"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (!file) return;
-                      if (file.size > 512 * 1024)
-                        return toast(
-                          `Pictures must be under 512 KB (this one is ${formatBytes(file.size)})`,
-                          'error',
-                        );
-                      profile.setValue('avatarUrl', await readAsDataUrl(file), { shouldDirty: true });
-                    }}
-                  />
-                </label>
-                {avatarUrl && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => profile.setValue('avatarUrl', '', { shouldDirty: true })}
-                  >
-                    Remove
-                  </Button>
-                )}
-              </div>
-            )}
+            <div className="flex flex-wrap gap-2">
+              <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-line bg-surface px-3.5 font-medium focus-within:outline-2 focus-within:outline-primary hover:bg-subtle">
+                Upload picture
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="sr-only"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    if (file.size > MAX_PICTURE_BYTES)
+                      return toast(
+                        `Pictures must be under ${formatBytes(MAX_PICTURE_BYTES)} (this one is ${formatBytes(file.size)})`,
+                        'error',
+                      );
+                    profile.setValue('avatarUrl', await readAsDataUrl(file), { shouldDirty: true });
+                  }}
+                />
+              </label>
+              {avatarUrl && (
+                <Button
+                  variant="ghost"
+                  onClick={() => profile.setValue('avatarUrl', '', { shouldDirty: true })}
+                >
+                  Remove
+                </Button>
+              )}
+            </div>
           </div>
           <Field label="Name" error={profile.formState.errors.name?.message}>
             {(a) => <Input {...a} {...profile.register('name')} />}
