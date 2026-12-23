@@ -13,6 +13,7 @@ import { DEMO_EMAIL, DEMO_PASSWORD } from '@/mocks/users';
 import { errorMessage } from '@/lib/utils';
 import { USE_API, googleSignInUrl } from '@/lib/config';
 import { useToast } from '@/components/ui/toast';
+import { useRetryCountdown } from '@/hooks/useRetryCountdown';
 import { useAuth } from './AuthContext';
 
 const email = z.email('Enter a valid email address');
@@ -98,6 +99,7 @@ export function LoginPage() {
   const { login } = useAuth();
   const toast = useToast();
   const redirect = useRedirect();
+  const retry = useRetryCountdown();
   const [params] = useSearchParams();
   const oauthError = OAUTH_ERRORS[params.get('error') ?? ''];
   const {
@@ -116,14 +118,15 @@ export function LoginPage() {
       await login(v.email, v.password);
       toast('Signed in');
     } catch (e) {
-      setError('root', { message: errorMessage(e) });
+      const message = errorMessage(e);
+      if (!retry.start(message)) setError('root', { message });
     }
   });
   return (
     <AuthShell title="Sign in" subtitle="Pick up where you left off.">
       <GoogleButton />
       <form onSubmit={submit} noValidate className="space-y-4">
-        <FormError message={errors.root?.message ?? oauthError} />
+        <FormError message={retry.message ?? errors.root?.message ?? oauthError} />
         <Field label="Email" error={errors.email?.message}>
           {(a) => <Input {...a} type="email" autoComplete="email" {...register('email')} />}
         </Field>
@@ -137,7 +140,7 @@ export function LoginPage() {
             </Link>
           </div>
         )}
-        <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+        <Button type="submit" size="lg" className="w-full" loading={isSubmitting} disabled={retry.waiting}>
           Sign in
         </Button>
         {!USE_API && (
@@ -173,6 +176,7 @@ export function RegisterPage() {
   const auth = useAuth();
   const toast = useToast();
   const redirect = useRedirect();
+  const retry = useRetryCountdown();
   const {
     register,
     handleSubmit,
@@ -188,7 +192,8 @@ export function RegisterPage() {
       await auth.register(v);
       toast('Account created');
     } catch (e) {
-      setError('root', { message: errorMessage(e) });
+      const message = errorMessage(e);
+      if (!retry.start(message)) setError('root', { message });
     }
   });
   return (
@@ -202,7 +207,7 @@ export function RegisterPage() {
     >
       <GoogleButton />
       <form onSubmit={submit} noValidate className="space-y-4">
-        <FormError message={errors.root?.message} />
+        <FormError message={retry.message ?? errors.root?.message} />
         <Field label="Name" error={errors.name?.message}>
           {(a) => <Input {...a} autoComplete="name" {...register('name')} />}
         </Field>
@@ -215,7 +220,7 @@ export function RegisterPage() {
         <Field label="Confirm password" error={errors.confirm?.message}>
           {(a) => <Input {...a} type="password" autoComplete="new-password" {...register('confirm')} />}
         </Field>
-        <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+        <Button type="submit" size="lg" className="w-full" loading={isSubmitting} disabled={retry.waiting}>
           Create account
         </Button>
       </form>
