@@ -10,10 +10,10 @@ import {
   StatusBadge,
   STATUS_DOT,
 } from '@/components/ui/misc';
-import { useApplications, useStats, useTemplates } from '@/hooks/queries';
 import { useAuth } from '@/features/auth/AuthContext';
 import { APPLICATION_STATUSES, type DashboardStats } from '@/types';
 import { appCode, cn, formatDate } from '@/lib/utils';
+import { useApplicationSearch, useStats, useTemplates } from '@/hooks/queries';
 
 const panel = 'border border-line bg-surface p-5 sm:p-6';
 const more = (to: string, label: string) => (
@@ -91,15 +91,13 @@ function Metrics({ stats }: { stats: DashboardStats }) {
 export function DashboardPage() {
   const { user } = useAuth();
   const stats = useStats();
-  const apps = useApplications();
+    const apps = useApplicationSearch({ sort: 'appliedDate', dir: 'desc', size: 5 });
   const templates = useTemplates();
   const queries = [stats, apps, templates];
   const failed = queries.find((q) => q.isError);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const recent = [...(apps.data ?? [])]
-    .sort((a, b) => b.appliedDate.localeCompare(a.appliedDate) || b.index - a.index)
-    .slice(0, 5);
+  const recent = apps.data?.items ?? [];
 
   return (
     <>

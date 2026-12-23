@@ -3,32 +3,36 @@ import { useNavigate } from 'react-router-dom';
 import { Briefcase, LayoutTemplate } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { useApplications, useTemplates } from '@/hooks/queries';
+import { useApplicationSearch, useTemplates } from '@/hooks/queries';
+import { useDebounce } from '@/hooks/useDebounce';
 import { cn } from '@/lib/utils';
 
 export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
   const navigate = useNavigate();
-  const apps = useApplications().data ?? [];
+  const search = useApplicationSearch(
+    { q: useDebounce(q.trim()), sort: 'index', dir: 'desc', size: 8 },
+    open,
+  );
   const templates = useTemplates().data ?? [];
   const needle = q.trim().toLowerCase();
   const results = [
-    ...apps.map((a) => ({
+    ...(search.data?.items ?? []).map((a) => ({
       to: `/applications/${a.id}`,
       title: `${a.company} — ${a.position}`,
       kind: 'Application',
       icon: Briefcase,
     })),
-    ...templates.map((t) => ({
-      to: `/templates/${t.id}`,
-      title: t.name,
-      kind: 'Template',
-      icon: LayoutTemplate,
-    })),
-  ]
-    .filter((r) => r.title.toLowerCase().includes(needle))
-    .slice(0, 8);
+    ...templates
+      .filter((t) => t.name.toLowerCase().includes(needle))
+      .map((t) => ({
+        to: `/templates/${t.id}`,
+        title: t.name,
+        kind: 'Template',
+        icon: LayoutTemplate,
+      })),
+  ].slice(0, 8);
 
   const close = () => {
     setQ('');
@@ -81,7 +85,9 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
             </button>
           </li>
         ))}
-        {!results.length && <li className="py-8 text-center text-secondary">Nothing matches “{q}”.</li>}
+        {!results.length && !search.isFetching && (
+          <li className="py-8 text-center text-secondary">Nothing matches “{q}”.</li>
+        )}
       </ul>
     </Dialog>
   );

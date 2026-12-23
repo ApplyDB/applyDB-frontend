@@ -130,3 +130,27 @@ export interface RegisterDto {
   email: string;
   password: string;
 }
+
+export type ApplicationSortKey = 'index' | 'company' | 'position' | 'appliedDate' | 'status' | 'template';
+
+export interface ApplicationSearchParams {
+  q?: string;
+  company?: string;
+  status?: ApplicationStatus[];
+  /** Exact applied date. Don't combine with from or to. */
+  date?: string;
+  from?: string;
+  to?: string;
+  sort?: ApplicationSortKey;
+  dir?: 'asc' | 'desc';
+  page?: number;
+  size?: number;
+}
+
+export interface ApplicationPage {
+  items: Application[];
+  page: number;
+  size: number;
+  total: number;
+  totalPages: number;
+}

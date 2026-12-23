@@ -4,7 +4,45 @@ import { reconcileData } from '@/lib/fields';
 import { findOwned, logActivity, request } from './storage';
 
 export const applicationService: ApplicationService = {
-  getAll: () => request((db, me) => db.applications.filter((a) => a.ownerId === me)),
+
+    search: ({ q, company, status, date, from, to, sort = 'appliedDate', dir = 'desc', page = 1, size = 8 }) =>
+    request((db, me) => {
+      const has = (text: string, needle?: string) =>
+        text.toLowerCase().includes((needle ?? '').trim().toLowerCase());
+      const start = date || from;
+      const end = date || to;
+
+      const found = db.applications
+        .filter((a) => a.ownerId === me)
+        .filter(
+          (a) =>
+            [appCode(a.index), a.company, a.position, a.schema.templateName].some((text) => has(text, q)) &&
+            has(a.company, company) &&
+            (!status?.length || status.includes(a.status)) &&
+            (!start || a.appliedDate >= start) &&
+            (!end || a.appliedDate <= end),
+        )
+        .sort((a, b) => {
+          const order =
+            sort === 'index'
+              ? a.index - b.index
+              : sort === 'template'
+                ? a.schema.templateName.localeCompare(b.schema.templateName)
+                : a[sort].localeCompare(b[sort]);
+          return order * (dir === 'asc' ? 1 : -1) || b.index - a.index;
+        });
+
+      const totalPages = Math.max(1, Math.ceil(found.length / size));
+      const current = Math.min(page, totalPages);
+      return {
+        items: found.slice((current - 1) * size, current * size),
+        page: current,
+        size,
+        total: found.length,
+        totalPages,
+      };
+    }),
+
   getById: (id) => request((db, me) => findOwned(db.applications, id, me, 'Application')),
   create: ({ templateId, data, ...core }) =>
     request(

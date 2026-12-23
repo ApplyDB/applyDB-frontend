@@ -17,13 +17,16 @@ import { Button } from '@/components/ui/button';
 import { Menu, MenuItem } from '@/components/ui/menu';
 import { Avatar } from '@/components/ui/misc';
 import { useAuth } from '@/features/auth/AuthContext';
-import { useApplications, useTemplates } from '@/hooks/queries';
+import { useApplication, useTemplates } from '@/hooks/queries';
 
 function Breadcrumbs() {
   const parts = useLocation().pathname.split('/').filter(Boolean);
-  const apps = useApplications().data;
   const templates = useTemplates().data;
   const section = parts[0] ?? 'dashboard';
+  const app = useApplication(
+    parts[1] ?? '',
+    section === 'applications' && !!parts[1] && parts[1] !== 'new',
+  ).data;
   const crumbs = [
     { to: parts[0] ? `/${parts[0]}` : '/', label: section[0]!.toUpperCase() + section.slice(1) },
   ];
@@ -32,7 +35,7 @@ function Breadcrumbs() {
       parts[1] === 'new'
         ? 'New'
         : section === 'applications'
-          ? apps?.find((a) => a.id === parts[1])?.company
+          ? app?.company
           : templates?.find((t) => t.id === parts[1])?.name;
     crumbs.push({ to: `/${section}/${parts[1]}`, label: label ?? '…' });
   }

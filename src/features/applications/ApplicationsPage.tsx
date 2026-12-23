@@ -5,9 +5,10 @@ import { Input, Select } from '@/components/ui/input';
 import { Menu, MenuItem } from '@/components/ui/menu';
 import { useConfirm } from '@/components/ui/dialog';
 import { EmptyState, ErrorState, PageHeader, Skeleton, StatusBadge } from '@/components/ui/misc';
-import { useApplications, useSave } from '@/hooks/queries';
+import { useApplicationSearch, useSave, useStats } from '@/hooks/queries';
+import { useDebounce } from '@/hooks/useDebounce';
 import { applicationService } from '@/services';
-import { APPLICATION_STATUSES, type Application } from '@/types';
+import { APPLICATION_STATUSES, type Application, type ApplicationStatus } from '@/types';
 import { appCode, cn, formatDate } from '@/lib/utils';
 
 const PAGE_SIZE = 8;
@@ -20,19 +21,26 @@ const COLUMNS = [
   { key: 'template', label: 'Template' },
 ] as const;
 type SortKey = (typeof COLUMNS)[number]['key'];
-const sortValue = (a: Application, k: SortKey) => (k === 'template' ? a.schema.templateName : a[k]);
+const ACTIVE: ApplicationStatus[] = ['Applied', 'Assessment', 'Interview'];
 
 export function ApplicationsPage() {
-  const query = useApplications();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const confirm = useConfirm();
   const remove = useSave((id: string) => applicationService.delete(id), 'Application deleted');
+  const stats = useStats().data;
 
   const q = params.get('q') ?? '';
+  const company = params.get('company') ?? '';
   const status = params.get('status') ?? 'all';
-  const sort = (params.get('sort') ?? 'appliedDate') as SortKey;
-  const dir = params.get('dir') === 'asc' ? 1 : -1;
+  const dateMode = params.get('dates') ?? '';
+  const date = dateMode === 'on' ? (params.get('date') ?? '') : '';
+  const from = dateMode === 'range' ? (params.get('from') ?? '') : '';
+  const to = dateMode === 'range' ? (params.get('to') ?? '') : '';
+  const sort: SortKey = COLUMNS.find((c) => c.key === params.get('sort'))?.key ?? 'appliedDate';
+  const dir = params.get('dir') === 'asc' ? 'asc' : 'desc';
+  const requestedPage = Math.max(1, Math.floor(Number(params.get('page'))) || 1);
+
   const set = (changes: Record<string, string>) =>
     setParams(
       (p) => {
@@ -44,29 +52,32 @@ export function ApplicationsPage() {
       { replace: true },
     );
 
-  const all = query.data ?? [];
-  const matches = (a: Application, s: string) =>
-    s === 'all' ||
-    (s === 'active' ? ['Applied', 'Assessment', 'Interview'].includes(a.status) : a.status === s);
-  const filtered = all
-    .filter((a) => matches(a, status))
-    .filter((a) =>
-      `${appCode(a.index)} ${a.company} ${a.position} ${a.schema.templateName}`
-        .toLowerCase()
-        .includes(q.trim().toLowerCase()),
-    )
-    .sort((a, b) => {
-      const x = sortValue(a, sort),
-        y = sortValue(b, sort);
-      return (
-        (typeof x === 'number' ? x - (y as number) : String(x).localeCompare(String(y))) * dir ||
-        b.index - a.index
-      );
-    });
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const page = Math.min(pages, Math.max(1, Number(params.get('page')) || 1));
-  const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const toggleSort = (k: SortKey) => set({ sort: k, dir: sort === k && dir === 1 ? 'desc' : 'asc' });
+  const badRange = !!from && !!to && from > to;
+  const query = useApplicationSearch(
+    {
+      q: useDebounce(q.trim()),
+      company: useDebounce(company.trim()),
+      status:
+        status === 'active' ? ACTIVE : APPLICATION_STATUSES.filter((s) => s === status),
+      date,
+      from,
+      to,
+      sort,
+      dir,
+      page: requestedPage,
+      size: PAGE_SIZE,
+    },
+    !badRange,
+  );
+
+  const rows = query.data?.items ?? [];
+  const total = query.data?.total ?? 0;
+  const page = query.data?.page ?? 1;
+  const pages = query.data?.totalPages ?? 1;
+  const filtering = !!(q || company || date || from || to) || status !== 'all';
+  const count = (s: 'all' | 'active' | ApplicationStatus) =>
+    s === 'all' ? stats?.totalApplications : s === 'active' ? stats?.inProgress : stats?.byStatus[s];
+  const toggleSort = (k: SortKey) => set({ sort: k, dir: sort === k && dir === 'asc' ? 'desc' : 'asc' });
 
   const actions = (a: Application) => (
     <Menu
@@ -111,6 +122,11 @@ export function ApplicationsPage() {
       </Link>
     </Button>
   );
+  const clearButton = (
+    <Button variant="outline" onClick={() => setParams({})}>
+      Clear filters
+    </Button>
+  );
 
   return (
     <>
@@ -125,7 +141,7 @@ export function ApplicationsPage() {
         role="group"
         aria-label="Filter by status"
       >
-        {['all', 'active', ...APPLICATION_STATUSES].map((s) => (
+        {(['all', 'active', ...APPLICATION_STATUSES] as const).map((s) => (
           <button
             key={s}
             aria-pressed={status === s}
@@ -137,12 +153,11 @@ export function ApplicationsPage() {
                 : 'border-transparent text-secondary hover:text-ink',
             )}
           >
-            {s === 'active' ? 'In progress' : s}{' '}
-            <span className="index-id">{all.filter((a) => matches(a, s)).length}</span>
+            {s === 'active' ? 'In progress' : s} <span className="index-id">{count(s)}</span>
           </button>
         ))}
       </div>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:justify-between">
+      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:justify-between">
         <div className="relative sm:w-80">
           <Search className="absolute left-3 top-3 size-4 text-muted" />
           <Input
@@ -156,7 +171,7 @@ export function ApplicationsPage() {
         <Select
           aria-label="Sort by"
           className="sm:w-56"
-          value={`${sort}:${dir === 1 ? 'asc' : 'desc'}`}
+          value={`${sort}:${dir}`}
           onChange={(e) => {
             const [s, d] = e.target.value.split(':');
             set({ sort: s!, dir: d! });
@@ -182,27 +197,74 @@ export function ApplicationsPage() {
           )}
         </Select>
       </div>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <Input
+          className="sm:w-56"
+          placeholder="Company"
+          aria-label="Filter by company"
+          value={company}
+          onChange={(e) => set({ company: e.target.value })}
+        />
+        <Select
+          aria-label="Date filter"
+          className="sm:w-40"
+          value={dateMode}
+          onChange={(e) => set({ dates: e.target.value, date: '', from: '', to: '' })}
+        >
+          <option value="">Any date</option>
+          <option value="on">On a date</option>
+          <option value="range">Date range</option>
+        </Select>
+        {dateMode === 'on' && (
+          <Input
+            type="date"
+            className="sm:w-44"
+            aria-label="Applied on"
+            value={date}
+            onChange={(e) => set({ date: e.target.value })}
+          />
+        )}
+        {dateMode === 'range' && (
+          <>
+            <Input
+              type="date"
+              className="sm:w-44"
+              aria-label="Applied from"
+              value={from}
+              onChange={(e) => set({ from: e.target.value })}
+            />
+            <Input
+              type="date"
+              className="sm:w-44"
+              aria-label="Applied to"
+              value={to}
+              onChange={(e) => set({ to: e.target.value })}
+            />
+          </>
+        )}
+        {filtering && clearButton}
+      </div>
 
-      {query.isError ? (
+      {badRange ? (
+        <EmptyState
+          title="Check the date range"
+          description="The start date is after the end date."
+          action={clearButton}
+        />
+      ) : query.isError ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : query.isPending ? (
         <Skeleton rows={8} />
-      ) : !all.length ? (
-        <EmptyState
-          title="Your index is empty"
-          description="File your first application and it will appear here."
-          action={newButton}
-        />
-      ) : !filtered.length ? (
-        <EmptyState
-          title="Nothing matches"
-          description="Try another search or status."
-          action={
-            <Button variant="outline" onClick={() => setParams({})}>
-              Clear filters
-            </Button>
-          }
-        />
+      ) : !total ? (
+        filtering ? (
+          <EmptyState title="Nothing matches" description="Try other filters." action={clearButton} />
+        ) : (
+          <EmptyState
+            title="Your index is empty"
+            description="File your first application and it will appear here."
+            action={newButton}
+          />
+        )
       ) : (
         <>
           <table className="hidden w-full table-fixed border border-line bg-surface text-left md:table">
@@ -212,7 +274,7 @@ export function ApplicationsPage() {
                   <th
                     key={c.key}
                     scope="col"
-                    aria-sort={sort === c.key ? (dir === 1 ? 'ascending' : 'descending') : undefined}
+                    aria-sort={sort === c.key ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}
                     className={cn(
                       'px-3 py-3',
                       c.key === 'index' && 'w-24',
@@ -224,7 +286,7 @@ export function ApplicationsPage() {
                     <button className="label-caps flex items-center gap-1" onClick={() => toggleSort(c.key)}>
                       {c.label}
                       {sort === c.key &&
-                        (dir === 1 ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
+                        (dir === 'asc' ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
                     </button>
                   </th>
                 ))}
@@ -275,13 +337,13 @@ export function ApplicationsPage() {
           </ul>
           <nav aria-label="Pagination" className="mt-4 flex items-center justify-between gap-3">
             <p className="text-xs text-secondary">
-              {(page - 1) * PAGE_SIZE + 1}–{(page - 1) * PAGE_SIZE + rows.length} of {filtered.length}
+              {(page - 1) * PAGE_SIZE + 1}–{(page - 1) * PAGE_SIZE + rows.length} of {total}
             </p>
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
-                disabled={page === 1}
+                disabled={page === 1 || query.isPlaceholderData}
                 onClick={() => set({ page: String(page - 1) })}
               >
                 Previous
@@ -292,7 +354,7 @@ export function ApplicationsPage() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={page === pages}
+                disabled={page === pages || query.isPlaceholderData}
                 onClick={() => set({ page: String(page + 1) })}
               >
                 Next

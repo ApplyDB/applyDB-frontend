@@ -9,11 +9,11 @@ export interface AuthService {
   logout(): Promise<void>;
 }
 export interface ApplicationService {
-  getAll(): Promise<T.Application[]>;
   getById(id: string): Promise<T.Application>;
   create(data: T.CreateApplicationDto): Promise<T.Application>;
   update(id: string, data: T.UpdateApplicationDto): Promise<T.Application>;
   delete(id: string): Promise<void>;
+  search(params: T.ApplicationSearchParams): Promise<T.ApplicationPage>;
 }
 export interface TemplateService {
   getAll(): Promise<T.Template[]>;

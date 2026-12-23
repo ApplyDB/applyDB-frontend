@@ -1,12 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { applicationService, templateService, userService } from '@/services';
 import { useToast } from '@/components/ui/toast';
 import { errorMessage } from '@/lib/utils';
+import type { ApplicationSearchParams } from '@/types';
 
-export const useApplications = () =>
-  useQuery({ queryKey: ['applications'], queryFn: () => applicationService.getAll() });
-export const useApplication = (id: string) =>
-  useQuery({ queryKey: ['applications', id], queryFn: () => applicationService.getById(id) });
+export const useApplicationSearch = (params: ApplicationSearchParams, enabled = true) =>
+  useQuery({
+    queryKey: ['applications', 'search', params],
+    queryFn: () => applicationService.search(params),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+export const useApplication = (id: string, enabled = true) =>
+  useQuery({ queryKey: ['applications', id], queryFn: () => applicationService.getById(id), enabled });
 export const useTemplates = () =>
   useQuery({ queryKey: ['templates'], queryFn: () => templateService.getAll() });
 export const useTemplate = (id: string, enabled = true) =>

@@ -1,16 +1,23 @@
 import { api } from './http';
 import type { ApplicationService } from '../contracts';
-import type { Application } from '@/types';
+import type { Application, ApplicationPage, ApplicationSearchParams } from '@/types';
 
 const BASE = '/api/v1/applications';
 
-// The backend returns the frontend's Application shape (index, schema with templateId and
-// templateName, data with every field id, notes as ''), so nothing needs converting.
-// Update is a PATCH: properties that are left out stay unchanged on the server.
+
+function toQuery(params: ApplicationSearchParams) {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    const text = Array.isArray(value) ? value.join(',') : String(value ?? '');
+    if (text) query.set(key, text);
+  });
+  return query.toString();
+}
+
 export const applicationService: ApplicationService = {
-  getAll: () => api<Application[]>(BASE),
   getById: (id) => api<Application>(`${BASE}/${id}`),
   create: (data) => api<Application>(BASE, { method: 'POST', body: data }),
   update: (id, data) => api<Application>(`${BASE}/${id}`, { method: 'PATCH', body: data }),
   delete: (id) => api<void>(`${BASE}/${id}`, { method: 'DELETE' }),
+  search: (params) => api<ApplicationPage>(`${BASE}?${toQuery(params)}`),
 };
