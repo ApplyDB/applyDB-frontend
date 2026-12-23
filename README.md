@@ -23,7 +23,7 @@ Restart `npm run dev`, because Vite reads environment variables only at startup.
 |---|---|
 | Authentication, Google sign-in | Backend |
 | Templates | Backend |
-| Applications | Backend |
+| Applications, including search, filters, sorting and paging | Backend |
 | Dashboard statistics | Backend |
 | File uploads | Backend (PDF, Word, text or image, up to 5 MB) |
 | Name, email, password | Backend |
@@ -38,6 +38,7 @@ Restart `npm run dev`, because Vite reads environment variables only at startup.
 - `src/services/mock/` — localStorage-backed implementations with latency
 - `src/mocks/` — seed data
 - `src/types/` — data models
+- `src/hooks/` — query hooks, debounce and the unsaved-changes guard
 - `src/features/` — pages by feature
 - `src/components/` — UI primitives, layout, forms (`FieldBuilder` serves both templates and applications)
 
@@ -51,7 +52,7 @@ Restart `npm run dev`, because Vite reads environment variables only at startup.
 - Changing the email needs the current password. Changing the password signs out other devices.
 - Google accounts have no password, so they can change only the name and picture.
 - Duplicating a template is done in the browser, with new field IDs and "(copy)" in the name.
-- Lists are searched, sorted and paged in the browser, because the backend returns every application.
+- Applications are searched, filtered, sorted and paged by the backend (in mock mode, by the mock service). Templates are searched in the browser.
 - Validation (zod) gives instant feedback. The backend repeats every rule.
 - Notifications and the activity feed were removed. ApplyDB is a single-user app. Their types and seed data are still in the source but unused.
 
