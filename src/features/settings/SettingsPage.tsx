@@ -12,10 +12,11 @@ import { useToast } from '@/components/ui/toast';
 import { useLogout } from '@/components/navigation/Sidebar';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useSave } from '@/hooks/queries';
+import { useRetryCountdown } from '@/hooks/useRetryCountdown';
 import { userService } from '@/services';
 import { demoErrors, resetDb } from '@/services/mock/storage';
 import { USE_API } from '@/lib/config';
-import { formatBytes, readAsDataUrl } from '@/lib/utils';
+import { errorMessage, formatBytes, readAsDataUrl } from '@/lib/utils';
 import type { UpdateProfileDto } from '@/types';
 
 // Keep the API limit equal to app.profile-picture.max-size. The mock stores pictures in the browser.
@@ -42,6 +43,13 @@ const Section = ({
   </section>
 );
 
+const RetryNotice = ({ message }: { message?: string }) =>
+  message ? (
+    <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-700">
+      {message}
+    </p>
+  ) : null;
+
 const profileSchema = z.object({
   name: z.string().trim().min(2, 'Enter your name').max(100, 'Use at most 100 characters'),
   email: z.email('Enter a valid email address'),
@@ -62,6 +70,8 @@ export function SettingsPage() {
   const confirm = useConfirm();
   const logout = useLogout();
   const client = useQueryClient();
+  const profileRetry = useRetryCountdown();
+  const passwordRetry = useRetryCountdown();
   const [errorsOn, setErrorsOn] = useState(demoErrors.get);
   const profile = useForm<UpdateProfileDto>({
     resolver: zodResolver(profileSchema),
@@ -108,9 +118,13 @@ export function SettingsPage() {
                   currentPassword: '',
                 });
               },
+              onError: (e) => {
+                profileRetry.start(errorMessage(e));
+              },
             });
           })}
         >
+          <RetryNotice message={profileRetry.message} />
           <div className="flex items-center gap-4">
             <Avatar user={{ ...user!, avatarUrl }} className="size-16 text-base" />
             <div className="flex flex-wrap gap-2">
@@ -164,7 +178,11 @@ export function SettingsPage() {
               )}
             </Field>
           )}
-          <Button type="submit" loading={saveProfile.isPending} disabled={!profile.formState.isDirty}>
+          <Button
+            type="submit"
+            loading={saveProfile.isPending}
+            disabled={!profile.formState.isDirty || profileRetry.waiting}
+          >
             Save profile
           </Button>
         </form>
@@ -180,9 +198,15 @@ export function SettingsPage() {
             noValidate
             className="space-y-4"
             onSubmit={password.handleSubmit((v) =>
-              savePassword.mutate(v, { onSuccess: () => password.reset() }),
+              savePassword.mutate(v, {
+                onSuccess: () => password.reset(),
+                onError: (e) => {
+                  passwordRetry.start(errorMessage(e));
+                },
+              }),
             )}
           >
+            <RetryNotice message={passwordRetry.message} />
             {(
               [
                 ['current', 'Current password', 'current-password'],
@@ -194,7 +218,7 @@ export function SettingsPage() {
                 {(a) => <Input {...a} type="password" autoComplete={ac} {...password.register(name)} />}
               </Field>
             ))}
-            <Button type="submit" loading={savePassword.isPending}>
+            <Button type="submit" loading={savePassword.isPending} disabled={passwordRetry.waiting}>
               Change password
             </Button>
           </form>

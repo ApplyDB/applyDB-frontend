@@ -32,6 +32,8 @@ Pages do not call `fetch` for the API. They use the services.
 - **ApplicationSchemaSnapshot:** `templateId`, `templateName`, capture time and a copy of the fields.
 - **ApplicationData:** keyed by field ID. The backend returns every field, with `''`, `false`, `[]` or `null` when empty.
 - **ApplicationFile:** `id`, `name`, `size`, `mimeType`, `url`.
+- **ApplicationSearchParams:** optional `q`, `company`, `status` (list), `date`, `from`, `to`, `sort`, `dir`, `page`, `size`.
+- **ApplicationPage:** `items`, `page`, `size`, `total`, `totalPages`.
 - **Statuses:** `Applied`, `Assessment`, `Interview`, `Offer`, `Rejected`.
 - **DashboardStats:** totals, in-progress and offer counts, counts per status.
 - **Activity, Notification:** unused.
@@ -43,7 +45,7 @@ Pages do not call `fetch` for the API. They use the services.
 | Service | Operations |
 |---|---|
 | `AuthService` | `getCurrentUser`, `login`, `register`, `requestPasswordReset`, `logout` |
-| `ApplicationService` | `getAll`, `getById`, `create`, `update`, `delete` |
+| `ApplicationService` | `search`, `getById`, `create`, `update`, `delete` |
 | `TemplateService` | `getAll`, `getById`, `create`, `update`, `duplicate`, `delete` |
 | `UserService` | `updateProfile`, `changePassword`, `getDashboardStats` |
 | `FileService` | `upload`, `maxBytes` |
@@ -57,11 +59,23 @@ Pages do not call `fetch` for the API. They use the services.
 - The application `index` is never reused.
 - Editing or deleting a template does not change existing applications.
 - Deleting an application removes it and its files.
+- Applications are searched, filtered, sorted and paged on the server.
+
+## Application search
+
+- `useApplicationSearch(params, enabled)` calls `search`. The query key is `['applications', 'search', params]`, and the previous page stays visible while the next one loads.
+- **Applications page:** filters live in the page URL, 8 rows per page. Changing a filter returns to page 1. Typing is debounced with `useDebounce`.
+- **Dates:** "On a date" sends `date`; "Date range" sends `from` and `to`. An invalid range is not sent.
+- **Status tabs:** "In progress" sends `Applied`, `Assessment` and `Interview`. Tab counts come from the dashboard statistics and ignore the other filters.
+- **Dashboard:** recent applications are `sort=appliedDate`, `dir=desc`, `size=5`.
+- **Global search:** asks for 8 applications, highest index first. Templates are filtered in the browser.
+- **Breadcrumbs:** load the one application with `useApplication`.
+- The mock follows the same rules.
 
 ## What stays in the frontend
 
 - Duplicating a template.
-- Application search, filtering, sorting and pagination.
+- Template search.
 - Form validation with zod, repeated by the backend.
 - File and picture size checks, repeated by the backend.
 
@@ -83,7 +97,8 @@ Pages do not call `fetch` for the API. They use the services.
 | Templates | List, get | `GET /api/v1/templates`, `/{id}` |
 | Templates | Create, replace | `POST /api/v1/templates`, `PUT /{id}` |
 | Templates | Delete | `DELETE /api/v1/templates/{id}` |
-| Applications | List, get | `GET /api/v1/applications`, `/{id}` |
+| Applications | Search | `GET /api/v1/applications?q=&company=&status=&date=&from=&to=&sort=&dir=&page=&size=` (empty values are left out) |
+| Applications | Get | `GET /api/v1/applications/{id}` |
 | Applications | Create, update | `POST /api/v1/applications`, `PATCH /{id}` |
 | Applications | Delete | `DELETE /api/v1/applications/{id}` |
 | Dashboard | Statistics | `GET /api/v1/dashboard/stats` |
@@ -128,6 +143,7 @@ The notification bell, the recent activity section, and their service methods an
 | `src/index.css` | Global styles |
 | `src/types/index.ts` | Domain and DTO types |
 | `src/hooks/queries.ts` | Query hooks and `useSave` |
+| `src/hooks/useDebounce.ts` | Delays search input |
 | `src/hooks/useUnsavedGuard.ts` | Warns on leaving a dirty form |
 | `src/lib/` | Config, auth events, field validation, utilities |
 | `src/mocks/` | Seed data |
