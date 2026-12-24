@@ -1,1 +1,4 @@
-/*    /index.html    200
+/api/*            https://applydb.onrender.com/api/:splat            200
+/oauth2/*         https://applydb.onrender.com/oauth2/:splat         200
+/login/oauth2/*   https://applydb.onrender.com/login/oauth2/:splat   200
+/*                /index.html                                        200
