@@ -89,7 +89,9 @@ function GoogleButton() {
 
 function useRedirect() {
   const { user } = useAuth();
-  const from = (useLocation().state as { from?: string } | null)?.from ?? '/';
+  const raw = (useLocation().state as { from?: string } | null)?.from ?? '/';
+  // collapse leading slashes so the target always stays inside the app
+  const from = '/' + raw.replace(/^[/\\]+/, '');
   return user ? <Navigate to={from} replace /> : null;
 }
 
