@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { forwardRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { MailCheck } from 'lucide-react';
+import { Eye, EyeOff, MailCheck } from 'lucide-react';
+import { FcGoogle } from 'react-icons/fc';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Marker } from '@/components/ui/misc';
@@ -16,12 +17,17 @@ import { useToast } from '@/components/ui/toast';
 import { useRetryCountdown } from '@/hooks/useRetryCountdown';
 import { useAuth } from './AuthContext';
 
+// Hosted build with the real backend: Google sign-in only
+const GOOGLE_ONLY = USE_API && import.meta.env.PROD;
+
 const email = z.email('Enter a valid email address');
 const password = z.string().min(8, 'Use at least 8 characters');
 
 const OAUTH_ERRORS: Record<string, string> = {
   email_not_verified: 'Google could not confirm your email address.',
-  account_exists: 'An account with that email already exists. Sign in with your password.',
+  account_exists: GOOGLE_ONLY
+    ? 'This email is already registered with a password, so Google sign-in could not be used.'
+    : 'An account with that email already exists. Sign in with your password.',
   account_disabled: 'This account is disabled.',
   oauth_failed: 'Google sign-in failed. Please try again.',
 };
@@ -80,12 +86,35 @@ function GoogleButton() {
   return (
     <div className="mb-6 space-y-4">
       <Button variant="outline" size="lg" className="w-full" asChild>
-        <a href={googleSignInUrl}>Continue with Google</a>
+        <a href={googleSignInUrl}>
+          <FcGoogle aria-hidden="true" className="size-5" />
+          Continue with Google
+        </a>
       </Button>
-      <p className="label-caps text-center">or</p>
+      {!GOOGLE_ONLY && <p className="label-caps text-center">or</p>}
     </div>
   );
 }
+
+const PasswordInput = forwardRef<HTMLInputElement, ComponentPropsWithoutRef<typeof Input>>(
+  (props, ref) => {
+    const [show, setShow] = useState(false);
+    const Icon = show ? EyeOff : Eye;
+    return (
+      <div className="relative">
+        <Input {...props} ref={ref} type={show ? 'text' : 'password'} className="pr-10" />
+        <button
+          type="button"
+          onClick={() => setShow((s) => !s)}
+          aria-label={show ? 'Hide password' : 'Show password'}
+          className="absolute inset-y-0 right-0 flex items-center px-3 text-secondary"
+        >
+          <Icon className="size-4" />
+        </button>
+      </div>
+    );
+  },
+);
 
 function useRedirect() {
   const { user } = useAuth();
@@ -115,6 +144,20 @@ export function LoginPage() {
     defaultValues: { email: '', password: '' },
   });
   if (redirect) return redirect;
+
+  if (GOOGLE_ONLY) {
+    return (
+      <AuthShell title="Sign in" subtitle="Use your Google account to continue.">
+        {oauthError && (
+          <div className="mb-4">
+            <FormError message={oauthError} />
+          </div>
+        )}
+        <GoogleButton />
+      </AuthShell>
+    );
+  }
+
   const submit = handleSubmit(async (v) => {
     try {
       await login(v.email, v.password);
@@ -133,7 +176,7 @@ export function LoginPage() {
           {(a) => <Input {...a} type="email" autoComplete="email" {...register('email')} />}
         </Field>
         <Field label="Password" error={errors.password?.message}>
-          {(a) => <Input {...a} type="password" autoComplete="current-password" {...register('password')} />}
+          {(a) => <PasswordInput {...a} autoComplete="current-password" {...register('password')} />}
         </Field>
         {!USE_API && (
           <div className="flex justify-end">
@@ -189,6 +232,7 @@ export function RegisterPage() {
     defaultValues: { name: '', email: '', password: '', confirm: '' },
   });
   if (redirect) return redirect;
+  if (GOOGLE_ONLY) return <Navigate to="/login" replace />;
   const submit = handleSubmit(async (v) => {
     try {
       await auth.register(v);
@@ -217,10 +261,10 @@ export function RegisterPage() {
           {(a) => <Input {...a} type="email" autoComplete="email" {...register('email')} />}
         </Field>
         <Field label="Password" error={errors.password?.message}>
-          {(a) => <Input {...a} type="password" autoComplete="new-password" {...register('password')} />}
+          {(a) => <PasswordInput {...a} autoComplete="new-password" {...register('password')} />}
         </Field>
         <Field label="Confirm password" error={errors.confirm?.message}>
-          {(a) => <Input {...a} type="password" autoComplete="new-password" {...register('confirm')} />}
+          {(a) => <PasswordInput {...a} autoComplete="new-password" {...register('confirm')} />}
         </Field>
         <Button type="submit" size="lg" className="w-full" loading={isSubmitting} disabled={retry.waiting}>
           Create account
@@ -248,6 +292,7 @@ export function ForgotPasswordPage() {
     resolver: zodResolver(forgotSchema),
     defaultValues: { email: '' },
   });
+  if (GOOGLE_ONLY) return <Navigate to="/login" replace />;
   return (
     <AuthShell title="Reset password" subtitle="We’ll send a reset link to your email.">
       {sent ? (
