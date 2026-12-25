@@ -17,8 +17,8 @@ import { useToast } from '@/components/ui/toast';
 import { useRetryCountdown } from '@/hooks/useRetryCountdown';
 import { useAuth } from './AuthContext';
 
-// Hosted build with the real backend: Google sign-in only
-const GOOGLE_ONLY = USE_API && import.meta.env.PROD;
+// Turned on only for the hosted site
+const GOOGLE_ONLY = USE_API && import.meta.env.VITE_GOOGLE_ONLY === 'true';
 
 const email = z.email('Enter a valid email address');
 const password = z.string().min(8, 'Use at least 8 characters');
