@@ -1,69 +1,70 @@
 # ApplyDB — frontend
 
-One place to organize every job application. Runs on mock data by default, or on the ApplyDB backend when `VITE_API_URL` is set.
+ApplyDB is a job application tracker. Instead of a messy spreadsheet, you design a template with the fields you care about, then create one record for each job you apply to.
 
-## Run
+## What you can do
+- **Design templates** with your own fields.
+- **Track applications** through Applied, Assessment, Interview, Offer and Rejected.
+- **Search, filter and sort** your applications.
+- **Attach files** such as your resume (PDF, Word, text or image, up to 5 MB).
+- **See statistics** on your dashboard.
+
+Each application keeps its own copy of the template's fields, so editing a template never changes existing applications.
+
+## How to use it
+1. Sign in or create an account.
+2. Create a template.
+3. Add an application from that template.
+4. Update its status as you progress.
+
+## Run the whole app (easiest)
+To run the frontend, backend and database together with Docker, see [applydb-docker](https://github.com/applydb/applydb-docker).
+
+## Run the frontend for development
     npm install
     npm run dev        # http://localhost:5173
     npm run build      # type-check and production build
 
 ### Mock mode (default)
-No setup. Data lives in localStorage.
+No backend needed. Data stays in your browser's localStorage.
 
-Demo login: `demo@applydb.dev` / `password123` (or "Explore with the demo account"). It works in mock mode only, because the backend has no such account.
+Demo login: `demo@applydb.dev` / `password123`
+
+Passwords are stored in plain text here, so don't use a real one. Files are limited to 1 MB and pictures to 512 KB.
 
 ### Backend mode
-Start the backend first, then create a `.env.local` file in this folder:
+Start the backend, then create `.env.local`:
 
     VITE_API_URL=http://localhost:8080
 
-Restart `npm run dev`, because Vite reads environment variables only at startup. The backend's `FRONTEND_URL` must match this app's address (default `http://localhost:5173`), since CORS and the refresh cookie depend on it. Create an account on the register page, or sign in with Google.
+Restart `npm run dev`. The backend's `FRONTEND_URL` must be `http://localhost:5173`.
 
-| Area | With `VITE_API_URL` set |
+| Variable | Purpose |
 |---|---|
-| Authentication, Google sign-in | Backend |
-| Templates | Backend |
-| Applications, including search, filters, sorting and paging | Backend |
-| Dashboard statistics | Backend |
-| File uploads | Backend (PDF, Word, text or image, up to 5 MB) |
-| Name, email, password | Backend |
-| Profile picture | Backend (PNG, JPG or WEBP, up to 5 MB) |
-| Password reset | Not built |
-| Settings "Demo tools" | Mock storage only. They do nothing useful in backend mode |
+| `VITE_API_URL` | Backend address |
+| `VITE_GOOGLE_ONLY` | `true` hides email login and signup (used on the hosted site) |
 
-## Structure
-- `src/services/contracts.ts` — interfaces the UI depends on
-- `src/services/index.ts` — chooses the HTTP or the mock implementation of each service
-- `src/services/api/` — HTTP implementations (`http.ts` is the shared client)
-- `src/services/mock/` — localStorage-backed implementations with latency
-- `src/mocks/` — seed data
-- `src/types/` — data models
-- `src/hooks/` — query hooks, debounce and the unsaved-changes guard
-- `src/features/` — pages by feature
-- `src/components/` — UI primitives, layout, forms (`FieldBuilder` serves both templates and applications)
+Password reset is not built yet in backend mode.
 
-## How the app and backend fit together
-- The frontend types in `src/types/` are the API contract. The backend returns exactly these shapes, so change the backend first if a shape differs.
-- Statuses: Applied, Assessment, Interview, Offer, Rejected.
-- Creating an application copies the template's name and fields into its own snapshot. Changing the template later never touches the application.
-- A file is uploaded as soon as it is picked. Saving the application sends the returned file object, and the backend reads only its `id`.
-- A profile picture is uploaded only when you click **Save profile**.
-- File links work for about 30 minutes. Returning to the tab refetches the data and gives new links. Profile picture links are public and do not expire.
-- Changing the email needs the current password. Changing the password signs out other devices.
-- Google accounts have no password, so they can change only the name and picture.
-- Duplicating a template is done in the browser, with new field IDs and "(copy)" in the name.
-- Applications are searched, filtered, sorted and paged by the backend (in mock mode, by the mock service). Templates are searched in the browser.
-- Validation (zod) gives instant feedback. The backend repeats every rule.
-- Notifications and the activity feed were removed. ApplyDB is a single-user app. Their types and seed data are still in the source but unused.
+## Project structure
+| Folder | Contents |
+|---|---|
+| `src/features/` | Pages, grouped by feature |
+| `src/components/` | UI components, layout and forms |
+| `src/services/` | HTTP and mock implementations |
+| `src/types/` | Data models, which are also the API contract |
+| `src/hooks/` | Shared hooks |
+| `src/mocks/` | Sample data |
 
-## When something fails in backend mode
-Open the browser's Network tab and look at the failing request:
-- 401 and a redirect to login: the session ended. Sign in again.
-- A "Can't reach the server" toast: the backend is not running, or CORS blocks the request. Check `FRONTEND_URL`.
-- 400: a validation rule, or a wrong current password.
-- 413: the file or picture is too large.
-- 502: Cloudinary could not be reached.
+## Troubleshooting
+| Problem | Likely cause |
+|---|---|
+| Sent back to login | Session ended |
+| "Can't reach the server" | Backend is off, or `FRONTEND_URL` is wrong |
+| 413 error | File too large |
+| 502 error | Cloudinary could not be reached |
 
-## Demo limits (mock mode)
-Passwords are stored in plain text in localStorage. Files are limited to 1 MB and pictures to 512 KB, both kept as data URLs.
-The UI components are hand-written in the shadcn/ui style on Radix primitives, not generated by its CLI.
+## License
+Copyright 2026 Md Sakib Hosen (chatok-jnr)
+
+Licensed under the [Apache License 2.0](LICENSE).
